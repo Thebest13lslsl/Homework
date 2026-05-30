@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # HomeworkAI
 
 An AI-powered homework tracking, generation, and submission platform that integrates with Google Workspace (Classroom, Drive, Gmail, Calendar) to help students manage their academic workload. Built with React, Node.js/Express, and Claude AI.
@@ -331,3 +332,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+=======
+# Homework
+AI
+>>>>>>> 7ea25e0e8d2359cf19dc920de3294c2564c2fff7
