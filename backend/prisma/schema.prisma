@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AssignmentSource {
+  GMAIL
+  DRIVE
+  CLASSROOM
+  MANUAL
+}
+
+enum AssignmentStatus {
+  PENDING
+  IN_PROGRESS
+  AI_GENERATING
+  REVIEW
+  SUBMITTED
+  GRADED
+  OVERDUE
+}
+
+enum AssignmentType {
+  ESSAY
+  MATH
+  SCIENCE
+  RESEARCH
+  CODE
+  READING
+  OTHER
+}
+
+enum AIMode {
+  TUTOR
+  DRAFT
+  FULL_SOLUTION
+}
+
+enum SubmissionTarget {
+  DRIVE
+  CLASSROOM
+  GMAIL
+  MANUAL
+}
+
+enum SubmissionStatus {
+  DRAFT
+  UPLOADING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}
+
+enum GroupRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  name              String
+  avatarUrl         String?
+  googleId          String?   @unique
+  googleAccessToken String?
+  googleRefreshToken String?
+  googleTokenExpiry DateTime?
+  passwordHash      String?
+  timezone          String    @default("America/New_York")
+  gradeLevel        Int?
+  school            String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  assignments       Assignment[]
+  submissions       Submission[]
+  grades            Grade[]
+  feedbacks         Feedback[]
+  schedules         Schedule[]
+  studyMaterials    StudyMaterial[]
+  settings          Setting[]
+  groupMembers      StudyGroupMember[]
+  auditLogs         AuditLog[]
+
+  @@index([email])
+  @@index([googleId])
+}
+
+model Assignment {
+  id              String           @id @default(uuid())
+  userId          String
+  title           String
+  description     String?
+  instructions    String?
+  type            AssignmentType   @default(OTHER)
+  source          AssignmentSource @default(MANUAL)
+  sourceId        String?
+  sourceUrl       String?
+  courseName      String?
+  courseId         String?
+  dueDate         DateTime?
+  estimatedTime   Int?
+  difficulty      Int?             @default(5)
+  priority        Int              @default(5)
+  status          AssignmentStatus @default(PENDING)
+  aiMode          AIMode?
+  tags            String[]
+  attachments     String[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissions     Submission[]
+  grades          Grade[]
+  feedbacks       Feedback[]
+  studyMaterials  StudyMaterial[]
+  scheduleSlots   Schedule[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([source])
+  @@index([userId, status])
+}
+
+model Submission {
+  id              String           @id @default(uuid())
+  assignmentId    String
+  userId          String
+  content         String?
+  fileUrl         String?
+  fileName        String?
+  target          SubmissionTarget
+  targetId        String?
+  status          SubmissionStatus @default(DRAFT)
+  version         Int              @default(1)
+  aiGenerated     Boolean          @default(false)
+  aiMode          AIMode?
+  aiModelUsed     String?
+  originalityScore Float?
+  qualityScore    Float?
+  submittedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  assignment      Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade           Grade?
+
+  @@index([assignmentId])
+  @@index([userId])
+  @@index([status])
+}
+
+model Grade {
+  id              String     @id @default(uuid())
+  userId          String
+  assignmentId    String
+  submissionId    String?    @unique
+  score           Float
+  maxScore        Float      @default(100)
+  percentage      Float
+  letterGrade     String?
+  weight          Float      @default(1.0)
+  courseName      String?
+  feedback        String?
+  gradedAt        DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment      Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  submission      Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([assignmentId])
+  @@index([userId, courseName])
+}
+
+model Feedback {
+  id              String     @id @default(uuid())
+  userId          String
+  assignmentId    String
+  teacherName     String?
+  content         String
+  sentiment       String?
+  keyThemes       String[]
+  improvements    String[]
+  strengths       String[]
+  createdAt       DateTime   @default(now())
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment      Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([assignmentId])
+}
+
+model StudyGroup {
+  id              String             @id @default(uuid())
+  name            String
+  description     String?
+  inviteCode      String             @unique
+  maxMembers      Int                @default(10)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  members         StudyGroupMember[]
+
+  @@index([inviteCode])
+}
+
+model StudyGroupMember {
+  id          String     @id @default(uuid())
+  groupId     String
+  userId      String
+  role        GroupRole  @default(MEMBER)
+  joinedAt    DateTime   @default(now())
+
+  group       StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+}
+
+model StudyMaterial {
+  id              String         @id @default(uuid())
+  userId          String
+  assignmentId    String?
+  type            String
+  title           String
+  content         String
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment      Assignment?    @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([assignmentId])
+  @@index([type])
+}
+
+model Schedule {
+  id              String     @id @default(uuid())
+  userId          String
+  assignmentId    String?
+  title           String
+  startTime       DateTime
+  endTime         DateTime
+  isAutoScheduled Boolean    @default(false)
+  calendarEventId String?
+  completed       Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment      Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, startTime])
+  @@index([assignmentId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String
+  action      String
+  resource    String
+  resourceId  String?
+  details     Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  userId    String
+  key       String
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId])
+}
